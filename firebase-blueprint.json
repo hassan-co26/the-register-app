@@ -1,0 +1,62 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Stores user roles and basic information",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "displayName": { "type": "string" },
+        "role": { "type": "string", "enum": ["receptionist", "doctor", "assistant", "admin"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "role"]
+    },
+    "PatientTicket": {
+      "title": "Patient Ticket",
+      "description": "Represents a patient in the queue",
+      "type": "object",
+      "properties": {
+        "ticketNumber": { "type": "string" },
+        "patientName": { "type": "string" },
+        "phone": { "type": "string" },
+        "serviceKey": { "type": "string" },
+        "doctorId": { "type": "string" },
+        "status": { "type": "string", "enum": ["waiting", "preparing", "calling", "in-progress", "completed", "cancelled"] },
+        "priority": { "type": "boolean" },
+        "createdAt": { "type": "object" },
+        "calledAt": { "type": "object" },
+        "completedAt": { "type": "object" },
+        "counterId": { "type": "string" }
+      },
+      "required": ["ticketNumber", "patientName", "serviceKey", "doctorId", "status"]
+    },
+    "Counter": {
+      "title": "Counter",
+      "description": "Represents a service counter",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "type": { "type": "string" },
+        "active": { "type": "boolean" },
+        "currentTicketId": { "type": "string" }
+      },
+      "required": ["id", "type", "active"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": "UserProfile",
+      "description": "User profiles and roles"
+    },
+    "/tickets/{ticketId}": {
+      "schema": "PatientTicket",
+      "description": "Queue tickets"
+    },
+    "/counters/{counterId}": {
+      "schema": "Counter",
+      "description": "Service counters"
+    }
+  }
+}

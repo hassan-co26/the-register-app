@@ -1,0 +1,123 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Document ID: {uid}
+    // Fields:
+    //   - uid: string (required)
+    //   - email: string (required)
+    //   - displayName: string
+    //   - role: string (required, enum: ['receptionist', 'doctor', 'assistant', 'admin'])
+    //   - createdAt: string (ISO 8601)
+    //
+    // Collection: tickets
+    // Document ID: {ticketId}
+    // Fields:
+    //   - ticketNumber: string (required)
+    //   - patientName: string (optional/required)
+    //   - isPregnant: bool (required)
+    //   - reason: string (required, enum: ['checkup', 'pain', 'emergency', 'follow-up'])
+    //   - symptoms: list (required)
+    //   - specialization: string (required, enum: ['obgyn', 'emergency', 'gp'])
+    //   - doctorId: string (required)
+    //   - doctorName: map (required, fields: ar, en)
+    //   - roomNumber: string (required)
+    //   - status: string (required, enum: ['waiting', 'calling', 'in-progress', 'completed', 'cancelled'])
+    //   - priority: bool (required)
+    //   - createdAt: timestamp (required)
+    //   - estimatedWaitMinutes: number (required)
+    //   - patientsAhead: number (required)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() && 
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+         (request.auth.token.email == "hassanmusadxb@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    function isRole(role) {
+      return isAuthenticated() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == role;
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidUser(data) {
+      return data.uid is string && data.uid.size() > 0 &&
+             data.email is string && isValidEmail(data.email) &&
+             data.role in ['receptionist', 'doctor', 'assistant', 'admin'];
+    }
+
+    function isValidTicket(data) {
+      return data.ticketNumber is string && data.ticketNumber.size() > 0 &&
+             data.patientName is string && data.patientName.size() > 0 &&
+             data.phone is string && data.phone.size() > 0 &&
+             data.isPregnant is bool &&
+             data.reason in ['checkup', 'pain', 'emergency', 'follow-up'] &&
+             data.symptoms is list &&
+             data.specialization in ['obgyn', 'emergency', 'gp'] &&
+             data.doctorId is string &&
+             data.doctorName is map &&
+             data.roomNumber is string &&
+             data.status in ['waiting', 'calling', 'in-progress', 'completed', 'cancelled', 'deleted'] &&
+             data.priority is bool &&
+             data.estimatedWaitMinutes is number &&
+             data.patientsAhead is number &&
+             data.createdAt != null;
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidUser(request.resource.data) && (isOwner(userId) || isAdmin());
+      allow update: if isAuthenticated() && isValidUser(request.resource.data) && (isAdmin() || (isOwner(userId) && request.resource.data.role == resource.data.role));
+    }
+
+    match /tickets/{ticketId} {
+      // Allow public read for monitor and ticket screen
+      allow read: if true;
+      // Allow public create for patient self-registration
+      allow create: if isValidTicket(request.resource.data);
+      // Allow staff to update status (Permissive for prototype)
+      allow update: if isValidTicket(request.resource.data);
+      allow delete: if true;
+    }
+
+    match /test/connection {
+      allow read: if true;
+    }
+  }
+}
